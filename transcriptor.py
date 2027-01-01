@@ -149,6 +149,16 @@ def es_alucinacion(segmento) -> bool:
     return segmento.no_speech_prob > 0.8 or segmento.avg_logprob < -1.2
 
 
+def hilos_whisper() -> int:
+    """Hilos para Whisper: uno por nucleo fisico (estimado), entre 4 y 8.
+
+    Sin indicarlo se usan 4 como mucho. Ocupar todos los hilos logicos tampoco conviene:
+    en un equipo de 8 nucleos, 16 hilos fueron mas lentos que 8 con el modelo «small».
+    """
+    logicos = os.cpu_count() or 4
+    return min(logicos, max(4, min(8, logicos // 2)))
+
+
 def normalizar(palabra: str) -> str:
     """Palabra en minusculas y sin signos, para comparar dos transcripciones."""
     return "".join(c for c in palabra.lower() if c.isalnum())
@@ -239,7 +249,8 @@ class Transcriptor:
             self.al_estado(f"Grabando ya. Cargando modelo «{self.nombre_modelo}» (la primera vez se descarga)…")
             from faster_whisper import WhisperModel
 
-            modelo = WhisperModel(self.nombre_modelo, device="cpu", compute_type="int8")
+            modelo = WhisperModel(self.nombre_modelo, device="cpu", compute_type="int8",
+                                  cpu_threads=hilos_whisper())
             self.al_estado(f"Escuchando: {self._captura.dispositivo}")
             self._transcribir(modelo)  # termina cuando _segmentar avisa con None
             self.al_estado("Detenido.")
